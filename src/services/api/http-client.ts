@@ -19,6 +19,7 @@ const defaultHeaders: HeadersInit = {
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 const AUTH_PATHS_WITHOUT_REFRESH = ['/auth/login', '/auth/refresh'];
+const HUB_ONLY_ERROR_CODE = 'HUB_ONLY';
 
 type BackendErrorBody = {
   statusCode?: number;
@@ -114,6 +115,17 @@ export class HttpClient {
     try {
       return await this.executeRequest<TData>(config);
     } catch (error) {
+      // Só pelo Hub: a API recusou o login direto ou a sessão que não veio do
+      // Hub. Fim de sessão, sem tentar refresh (evita laço de redirect).
+      if (
+        error instanceof ApiError &&
+        (error.status === 401 || error.status === 403) &&
+        error.code === HUB_ONLY_ERROR_CODE
+      ) {
+        notifyUnauthorized(HUB_ONLY_ERROR_CODE);
+        throw error;
+      }
+
       const shouldAttemptRefresh =
         error instanceof ApiError &&
         error.status === 401 &&

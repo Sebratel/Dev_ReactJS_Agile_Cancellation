@@ -70,6 +70,23 @@ export class EnvValidationSchema {
   @IsString()
   GOOGLE_WORKSPACE_DOMAIN?: string;
 
+  // Entrada pelo Hub Apps (ver config/hub-sso.config.ts).
+  @IsOptional()
+  @IsString()
+  HUB_SSO_SECRET?: string;
+
+  @IsOptional()
+  @IsString()
+  HUB_ONLY?: string;
+
+  @IsOptional()
+  @IsString()
+  HUB_APP_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  HUB_URL?: string;
+
   @IsOptional()
   @IsString()
   ELEVEN_MODE?: string;

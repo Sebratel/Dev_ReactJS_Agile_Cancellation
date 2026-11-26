@@ -21,6 +21,7 @@ import {
   persistSession,
   readStoredSession,
 } from '@/features/auth/auth.storage';
+import { markHubOnly } from '@/features/auth/hub/hub-auth-state';
 import { type AuthSession } from '@/types/auth';
 import {
   setAccessTokenGetter,
@@ -122,7 +123,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
         refreshToken,
       });
     });
-    setUnauthorizedHandler(() => {
+    setUnauthorizedHandler((reason) => {
+      if (reason === 'HUB_ONLY') {
+        markHubOnly();
+      }
       clearStoredSession();
       dispatch({ type: 'LOGOUT' });
     });
@@ -152,6 +156,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
             if (
               error instanceof ApiError &&
               error.status === 401 &&
+              error.code !== 'HUB_ONLY' &&
               storedSession.refreshToken
             ) {
               session = await restoreSessionFromRefresh(storedSession);

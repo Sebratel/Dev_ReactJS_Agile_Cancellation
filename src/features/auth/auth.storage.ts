@@ -1,18 +1,29 @@
 import { authStorageKey } from '@/features/auth/auth.constants';
+import { getHubAuthState } from '@/features/auth/hub/hub-auth-state';
 import { type AuthSession } from '@/types/auth';
 
-function isBrowser() {
-  return (
-    typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
-  );
-}
+// Sessão do Hub Apps no sessionStorage: vale só para o quadro do Hub (some com
+// a aba e não passa para uma aba solta). O login Google antigo segue no
+// localStorage; com a trava "só pelo Hub" ele é ignorado e apagado.
 
-export function readStoredSession(): AuthSession | null {
-  if (!isBrowser()) {
+function getStorage(kind: 'local' | 'session'): Storage | null {
+  if (typeof window === 'undefined') {
     return null;
   }
 
-  const rawValue = window.localStorage.getItem(authStorageKey);
+  try {
+    return kind === 'session' ? window.sessionStorage : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function readFrom(storage: Storage | null): AuthSession | null {
+  if (!storage) {
+    return null;
+  }
+
+  const rawValue = storage.getItem(authStorageKey);
 
   if (!rawValue) {
     return null;
@@ -21,23 +32,41 @@ export function readStoredSession(): AuthSession | null {
   try {
     return JSON.parse(rawValue) as AuthSession;
   } catch {
-    window.localStorage.removeItem(authStorageKey);
+    storage.removeItem(authStorageKey);
     return null;
   }
 }
 
+export function readStoredSession(): AuthSession | null {
+  const hubSession = readFrom(getStorage('session'));
+
+  if (hubSession) {
+    return hubSession;
+  }
+
+  if (getHubAuthState().hubOnly) {
+    return null;
+  }
+
+  return readFrom(getStorage('local'));
+}
+
 export function persistSession(session: AuthSession) {
-  if (!isBrowser()) {
+  const target = getStorage(session.via === 'hub' ? 'session' : 'local');
+
+  if (!target) {
     return;
   }
 
-  window.localStorage.setItem(authStorageKey, JSON.stringify(session));
+  target.setItem(authStorageKey, JSON.stringify(session));
 }
 
 export function clearStoredSession() {
-  if (!isBrowser()) {
-    return;
-  }
+  getStorage('session')?.removeItem(authStorageKey);
+  getStorage('local')?.removeItem(authStorageKey);
+}
 
-  window.localStorage.removeItem(authStorageKey);
+/** Apaga só a sessão do login direto (localStorage), que o Hub não aceita. */
+export function clearDirectLoginSession() {
+  getStorage('local')?.removeItem(authStorageKey);
 }

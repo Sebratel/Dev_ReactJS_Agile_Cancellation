@@ -12,3 +12,5 @@ export const TEST_ROTATED_REFRESH_TOKEN = [
   'user-admin',
   ':refresh-rotated',
 ].join('');
+// Token de lancamento do Hub (formato JWT), so para os testes.
+export const TEST_HUB_SSO_TOKEN = ['aaa', 'bbb', 'ccc'].join('.');

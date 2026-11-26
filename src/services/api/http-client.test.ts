@@ -195,3 +195,59 @@ describe('HttpClient auth integration', () => {
     expect(getAccessToken()).toBe(TEST_API_TOKEN);
   });
 });
+
+describe('HttpClient com a trava "so pelo Hub"', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+    setAccessTokenGetter(() => TEST_API_TOKEN);
+    setRefreshTokenGetter(() => TEST_REFRESH_TOKEN);
+  });
+
+  function hubOnlyResponse(status: number) {
+    return {
+      ok: false,
+      status,
+      json: () =>
+        Promise.resolve({
+          statusCode: status,
+          error: { message: 'Acesse pelo Hub Apps.', code: 'HUB_ONLY' },
+        }),
+    };
+  }
+
+  it('401 HUB_ONLY encerra a sessao sem tentar refresh', async () => {
+    const unauthorizedHandler = vi.fn();
+    setUnauthorizedHandler(unauthorizedHandler);
+    fetchMock.mockResolvedValueOnce(hubOnlyResponse(401));
+
+    const client = new HttpClient('http://localhost:4000');
+
+    await expect(
+      client.request({ path: '/dashboard/summary' }),
+    ).rejects.toMatchObject({ status: 401, code: 'HUB_ONLY' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(unauthorizedHandler).toHaveBeenCalledWith('HUB_ONLY');
+  });
+
+  it('403 HUB_ONLY no login direto tambem encerra a sessao', async () => {
+    const unauthorizedHandler = vi.fn();
+    setUnauthorizedHandler(unauthorizedHandler);
+    fetchMock.mockResolvedValueOnce(hubOnlyResponse(403));
+
+    const client = new HttpClient('http://localhost:4000');
+
+    await expect(
+      client.request({
+        path: '/auth/google',
+        method: 'POST',
+        skipAuth: true,
+        skipRefresh: true,
+      }),
+    ).rejects.toBeInstanceOf(ApiError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(unauthorizedHandler).toHaveBeenCalledWith('HUB_ONLY');
+  });
+});

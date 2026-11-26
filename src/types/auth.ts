@@ -22,6 +22,11 @@ export type AuthSession = {
   accessToken: string;
   refreshToken: string;
   user: AuthUser;
+  /**
+   * `hub` = sessão aberta pelo Hub Apps: fica no sessionStorage do quadro do
+   * Hub (não vale numa aba solta). Sem o campo, é o login Google antigo.
+   */
+  via?: 'hub';
 };
 
 export type GoogleLoginCredentials = {

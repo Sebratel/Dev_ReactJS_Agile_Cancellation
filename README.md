@@ -150,6 +150,35 @@ src/
 3. Implementar filtros, busca e acao operacional nos modulos de cobranca.
 4. Evoluir auditoria, historico e automacoes controladas.
 
+## Entrada pelo Hub Apps (iframe) e trava "só pelo Hub"
+
+O sistema abre dentro do Hub Apps (card `9b699518-72e3-4733-9380-2753feecff5d`), num iframe, com login automático:
+
+1. O Hub emite um JWT HS256 de 5 minutos (`{ sub, email, name, appId, iat, exp }`), assinado com o `SSO_JWT_SECRET` dele, e abre `https://agile-cancellation.sebratel.net.br/login?sso_token=<jwt>`.
+2. Antes de o React montar, o front tira o `sso_token` da URL (`history.replaceState`) e chama `POST /api/auth/hub`.
+3. A API confere o token (só HS256, assinatura em tempo constante, prazo, `appId === HUB_APP_ID`, e-mail `@sebratel.com.br`, uso único) e devolve a sessão normal do sistema: access token de 8 h marcado `via: 'hub'`, sem refresh token. Papel e status vêm do cadastro de Usuários (o usuário precisa estar cadastrado e ativo, como no login Google).
+4. A sessão do Hub fica no `sessionStorage` do quadro: não passa para uma aba solta e some quando a aba do Hub fecha. Quando vence, o botão "Recarregar" do Hub emite outro token.
+
+Com `HUB_ONLY=true` (só vale com `HUB_SSO_SECRET` preenchido), **sem exceção para ADMIN ou qualquer lista**:
+
+- `POST /auth/google` e `POST /auth/dev-login` respondem 403 `{ code: 'HUB_ONLY' }`;
+- sessões que não vieram do Hub (inclusive as emitidas antes) recebem 401 `HUB_ONLY` em toda rota protegida, e `POST /auth/refresh` também;
+- a tela de login mostra só "Acesse pelo Hub Apps" com o botão "Abrir o Hub Apps" (`target="_top"`);
+- aberto fora de um quadro, o front não troca o `sso_token` nem usa sessão.
+
+`GET /api/auth/config` (público) devolve `{ hubSso, hubOnly, hubUrl }`; o segredo nunca vai para o bundle.
+
+O nginx do frontend envia `Content-Security-Policy: frame-ancestors 'self' https://hub-apps.sebratel.net.br https://hub-apps-staging.sebratel.net.br`.
+
+| Variável         | Serviço   | Padrão                                 | Uso                                                  |
+| ---------------- | --------- | -------------------------------------- | ---------------------------------------------------- |
+| `HUB_SSO_SECRET` | `backend` | vazio (entrada pelo Hub desligada)     | mesmo valor do `SSO_JWT_SECRET` do hub-api           |
+| `HUB_ONLY`       | `backend` | `false`                                | `true` = só pelo Hub (ignorado sem `HUB_SSO_SECRET`) |
+| `HUB_APP_ID`     | `backend` | `9b699518-72e3-4733-9380-2753feecff5d` | id do card no Hub                                    |
+| `HUB_URL`        | `backend` | `https://hub-apps.sebratel.net.br`     | destino do botão "Abrir o Hub Apps" (só https)       |
+
+No card do Hub: `pass_token=1`, `embed=1` e URL `https://agile-cancellation.sebratel.net.br/login`.
+
 ## CI/CD e deploy
 
 Fluxo (padrao Sebratel, modelo A: o Portainer builda do Git, sem registry):

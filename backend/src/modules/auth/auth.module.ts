@@ -8,6 +8,7 @@ import { AuthController } from '@/modules/auth/auth.controller';
 import { AuthService } from '@/modules/auth/auth.service';
 import { JwtAuthGuard } from '@/modules/auth/guards/jwt-auth.guard';
 import { RolesGuard } from '@/modules/auth/guards/roles.guard';
+import { HubTokenUsageStore } from '@/modules/auth/hub/hub-token-usage.store';
 import { AuthMockRepository } from '@/modules/auth/repositories/auth-mock.repository';
 import { AuthPrismaRepository } from '@/modules/auth/repositories/auth-prisma.repository';
 import { authRepositoryProvider } from '@/modules/auth/repositories/auth.repository.provider';
@@ -37,6 +38,7 @@ import { JwtStrategy } from '@/modules/auth/strategies/jwt.strategy';
   controllers: [AuthController],
   providers: [
     AuthService,
+    HubTokenUsageStore,
     AuthMockRepository,
     AuthPrismaRepository,
     authRepositoryProvider,

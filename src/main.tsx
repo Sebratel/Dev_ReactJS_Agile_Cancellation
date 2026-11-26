@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { AppProviders } from '@/app/providers/app-providers';
+import { enterFromHub } from '@/features/auth/hub/hub-sso';
 import '@/design-system/tokens.css';
 import '@/design-system/typography.css';
 import '@/app/config/global.css';
@@ -21,8 +22,13 @@ window.addEventListener('vite:preloadError', () => {
   window.location.reload();
 });
 
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-  <React.StrictMode>
-    <AppProviders />
-  </React.StrictMode>,
-);
+// Aberto pelo Hub Apps (?sso_token): a troca pela sessão acontece ANTES de o
+// React montar, para o guarda de rota já encontrar a sessão. O roteador nasce
+// depois, com a URL já sem o token.
+void enterFromHub().finally(() => {
+  ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+    <React.StrictMode>
+      <AppProviders />
+    </React.StrictMode>,
+  );
+});

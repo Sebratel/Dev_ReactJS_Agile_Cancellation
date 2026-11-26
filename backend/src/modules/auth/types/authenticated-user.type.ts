@@ -8,9 +8,13 @@ export type AuthenticatedUser = {
   roles: RoleCode[];
 };
 
+/** Origem da sessao: `hub` = trocada pelo token do Hub Apps (POST /auth/hub). */
+export type SessionOrigin = 'hub';
+
 export type JwtPayload = {
   sub: string;
   email: string;
   roles: RoleCode[];
   devSession?: true;
+  via?: SessionOrigin;
 };

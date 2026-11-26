@@ -1,5 +1,9 @@
 import { type ReactNode } from 'react';
+import { buttonVariants } from '@/components/ui/button';
 import { LoginForm } from '@/features/auth/components/login-form';
+import { useHubAuthState } from '@/features/auth/hub/hub-auth-state';
+import { isFramed } from '@/features/auth/hub/hub-sso';
+import { cn } from '@/lib/utils';
 
 // Sombras neumorphicas — Design System Sebratel (LOGIN_SCREEN_SPEC)
 const NEU_INSET_BADGE =
@@ -109,7 +113,43 @@ function HexIcon({ children }: { children: ReactNode }) {
   );
 }
 
+/** Saída para o Hub Apps: abre no topo (fora do quadro), nunca no iframe. */
+function HubAccessPanel({
+  hubUrl,
+  hubError,
+}: {
+  hubUrl: string;
+  hubError: string | null;
+}) {
+  return (
+    <div className="flex w-full flex-col items-center gap-3">
+      {hubError ? (
+        <div
+          className="flex w-full items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2.5"
+          role="alert"
+        >
+          <p className="m-0 text-xs text-danger">{hubError}</p>
+        </div>
+      ) : null}
+      <a
+        href={hubUrl}
+        target="_top"
+        className={cn(buttonVariants({ size: 'lg' }), 'w-full')}
+      >
+        Abrir o Hub Apps
+      </a>
+    </div>
+  );
+}
+
 export default function LoginPage() {
+  const hub = useHubAuthState();
+  const framed = isFramed();
+  // Tela do Hub: trava ligada, entrada pelo Hub que falhou, ou sessão do Hub
+  // que acabou dentro do quadro.
+  const showHub =
+    hub.hubOnly || hub.hubError !== null || (framed && hub.hubSso);
+
   return (
     <div className="flex h-screen w-screen overflow-hidden antialiased">
       {/* Painel esquerdo — imagem, overlays, texto e hexagonos (>= lg) */}
@@ -222,37 +262,56 @@ export default function LoginPage() {
             {/* Heading */}
             <div className="w-full text-center">
               <h1 className="m-0 mb-2 text-[1.8rem] font-black leading-tight tracking-tight text-login-ink">
-                Acessar plataforma
+                {showHub ? 'Acesse pelo Hub Apps' : 'Acessar plataforma'}
               </h1>
               <p className="m-0 text-sm leading-snug text-login-muted">
-                Entre com sua conta Google corporativa para
-                <br />
-                controle de permissões por módulo.
+                {showHub ? (
+                  framed ? (
+                    'Sua sessão terminou. Use o botão "Recarregar" do Hub Apps ou abra o aplicativo de novo.'
+                  ) : (
+                    'Este sistema abre dentro do Hub Apps. Entre no Hub e clique em Cancelamento Ágil.'
+                  )
+                ) : (
+                  <>
+                    Entre com sua conta Google corporativa para
+                    <br />
+                    controle de permissões por módulo.
+                  </>
+                )}
               </p>
             </div>
 
-            {/* Card de dominio — neumorphic elevado */}
-            <div
-              className="flex w-full items-center gap-4 rounded-lg bg-login-surface px-5 py-4"
-              style={{ boxShadow: NEU_ELEVATED }}
-            >
-              <div
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-login-surface text-primary"
-                style={{ boxShadow: NEU_INSET_ICON }}
-              >
-                <IconLock />
-              </div>
-              <div>
-                <p className="m-0 mb-[3px] text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
-                  Domínio liberado:
-                </p>
-                <p className="m-0 text-sm font-bold text-login-ink">
-                  @sebratel.com.br
-                </p>
-              </div>
-            </div>
+            {showHub ? (
+              <HubAccessPanel hubUrl={hub.hubUrl} hubError={hub.hubError} />
+            ) : null}
 
-            <LoginForm />
+            {/* Com a trava "só pelo Hub", nenhum outro login aparece. */}
+            {hub.hubOnly ? null : (
+              <>
+                {/* Card de dominio — neumorphic elevado */}
+                <div
+                  className="flex w-full items-center gap-4 rounded-lg bg-login-surface px-5 py-4"
+                  style={{ boxShadow: NEU_ELEVATED }}
+                >
+                  <div
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-login-surface text-primary"
+                    style={{ boxShadow: NEU_INSET_ICON }}
+                  >
+                    <IconLock />
+                  </div>
+                  <div>
+                    <p className="m-0 mb-[3px] text-[10px] font-bold uppercase tracking-[0.14em] text-primary">
+                      Domínio liberado:
+                    </p>
+                    <p className="m-0 text-sm font-bold text-login-ink">
+                      @sebratel.com.br
+                    </p>
+                  </div>
+                </div>
+
+                <LoginForm />
+              </>
+            )}
 
             <div className="flex w-full items-center gap-3">
               <span className="h-px flex-1 bg-border" aria-hidden="true" />

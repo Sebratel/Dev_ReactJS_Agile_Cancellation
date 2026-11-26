@@ -56,6 +56,12 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_AUTH_MODE: ${GOOGLE_AUTH_MODE:-real}
       GOOGLE_WORKSPACE_DOMAIN: ${GOOGLE_WORKSPACE_DOMAIN:-}
+      # Entrada pelo Hub Apps (iframe). HUB_SSO_SECRET = SSO_JWT_SECRET do hub-api.
+      # HUB_ONLY=true: so pelo Hub, sem excecao (ignorado sem HUB_SSO_SECRET).
+      HUB_SSO_SECRET: ${HUB_SSO_SECRET:-}
+      HUB_ONLY: ${HUB_ONLY:-false}
+      HUB_APP_ID: ${HUB_APP_ID:-9b699518-72e3-4733-9380-2753feecff5d}
+      HUB_URL: ${HUB_URL:-https://hub-apps.sebratel.net.br}
       TZ: America/Sao_Paulo
       # heap do V8 = ~75% do mem_limit (ver deploy/profiles)
       NODE_OPTIONS: --max-old-space-size=${BACKEND_HEAP_MB:-768}

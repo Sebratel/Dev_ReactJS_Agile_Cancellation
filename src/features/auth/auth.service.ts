@@ -1,4 +1,5 @@
-import { authStorageKey } from '@/features/auth/auth.constants';
+import { readStoredSession } from '@/features/auth/auth.storage';
+import { type HubAuthConfig } from '@/features/auth/hub/hub-auth-state';
 import { ApiError } from '@/services/api/api-error';
 import { type AuthSession } from '@/types/auth';
 import {
@@ -44,6 +45,40 @@ export async function loginWithGoogle(idToken: string): Promise<AuthSession> {
   );
 }
 
+/** Troca o `sso_token` do Hub Apps pela sessão (marcada `via: 'hub'`). */
+export async function loginWithHub(ssoToken: string): Promise<AuthSession> {
+  const response = await httpClient.request<LoginApiResponse>({
+    path: '/auth/hub',
+    method: 'POST',
+    body: JSON.stringify({ token: ssoToken }),
+    skipAuth: true,
+    skipRefresh: true,
+  });
+
+  return {
+    ...toAuthSession(
+      {
+        accessToken: response.data.accessToken,
+        refreshToken: response.data.refreshToken,
+      },
+      response.data.user,
+    ),
+    via: 'hub',
+  };
+}
+
+/** Configuração pública do login (entrada pelo Hub e trava "só pelo Hub"). */
+export async function fetchAuthConfig(): Promise<HubAuthConfig> {
+  const response = await httpClient.request<HubAuthConfig>({
+    path: '/auth/config',
+    skipAuth: true,
+    skipRefresh: true,
+    timeoutMs: 5_000,
+  });
+
+  return response.data;
+}
+
 export async function refreshWithApi(
   refreshToken: string,
 ): Promise<{ accessToken: string; refreshToken: string }> {
@@ -71,15 +106,18 @@ export async function fetchCurrentUser(
     },
   });
 
-  const storedRefreshToken = readRefreshTokenFromStorage();
+  const storedSession = readStoredSession();
 
-  return toAuthSession(
-    {
-      accessToken,
-      refreshToken: storedRefreshToken ?? '',
-    },
-    response.data,
-  );
+  return {
+    ...toAuthSession(
+      {
+        accessToken,
+        refreshToken: storedSession?.refreshToken ?? '',
+      },
+      response.data,
+    ),
+    ...(storedSession?.via ? { via: storedSession.via } : {}),
+  };
 }
 
 export async function restoreSessionFromRefresh(
@@ -118,23 +156,4 @@ export async function logoutWithApi(session: {
       ? { Authorization: `Bearer ${session.accessToken}` }
       : undefined,
   });
-}
-
-function readRefreshTokenFromStorage(): string | null {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-
-  try {
-    const rawValue = window.localStorage.getItem(authStorageKey);
-
-    if (!rawValue) {
-      return null;
-    }
-
-    const parsed = JSON.parse(rawValue) as Partial<AuthSession>;
-    return parsed.refreshToken ?? null;
-  } catch {
-    return null;
-  }
 }
